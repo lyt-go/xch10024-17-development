@@ -70,6 +70,10 @@
       </tbody>
     </table></div>
 
+    <ShiftHandoverPanel v-if="meta.key === 'shift'" :nonce="panelNonce" @changed="onPanelChanged" />
+    <GearCounterPanel v-else-if="meta.key === 'gear'" :nonce="panelNonce" @changed="onPanelChanged" />
+    <ExportLogAuditPanel v-else-if="meta.key === 'exportlog'" :nonce="panelNonce" />
+
     <div v-if="showCreate" class="modal-backdrop" data-testid="create-modal">
       <form class="modal" @submit.prevent="submitCreate">
         <h3>登记{{ meta.entity }}</h3>
@@ -104,6 +108,9 @@ import {
   runAction as applyAction,
 } from '@/api/local-service'
 import type { EntryRow } from '@/data/types'
+import ExportLogAuditPanel from '@/views/panels/ExportLogAuditPanel.vue'
+import GearCounterPanel from '@/views/panels/GearCounterPanel.vue'
+import ShiftHandoverPanel from '@/views/panels/ShiftHandoverPanel.vue'
 
 const props = defineProps<{ moduleKey: string }>()
 const meta = moduleMeta(props.moduleKey)
@@ -115,6 +122,8 @@ const filterFields = meta.fields.slice(0, 3)
 const showCreate = ref(false)
 const creating = ref(false)
 const createValues = ref<Record<string, string>>({})
+// 交接面板（班次/器材/交付记录）完成动作后自增，驱动各面板重新读取本地数据。
+const panelNonce = ref(0)
 const stats = computed(() => [
   { label: meta.metrics[0], value: total.value },
   { label: meta.metrics[1], value: rows.value.filter((row) => row.status === meta.statuses[1]).length },
@@ -171,9 +180,17 @@ async function runAction(action: string, row: EntryRow) {
     const result = await applyAction(meta.key, Number(row.id), action)
     if (!result.ok) throw new Error(result.message)
     await reload()
+    panelNonce.value += 1
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '操作失败'
   }
+}
+
+function onPanelChanged(message: string) {
+  errorMessage.value = ''
+  panelNonce.value += 1
+  void reload()
+  if (message) errorMessage.value = message
 }
 
 let requestNumber = 0

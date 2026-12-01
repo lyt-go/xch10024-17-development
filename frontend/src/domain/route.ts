@@ -17,6 +17,14 @@ export function actionTarget(action: string): string | undefined {
   return ACTION_RULES[action]
 }
 
+// 已撤回的路线不能被重新确认：旧交付包里的路线不得借任何动作变回可出发路线。
+export function guardAction(action: string, row: EntryRow): string | null {
+  if (action === OPERATION_TERM && row.status === '已撤回') {
+    return `步行路线 ${row['登记编号'] ?? row.id} 已撤回，不能重新确认；如需启用请登记新路线`
+  }
+  return null
+}
+
 export function domainSnapshot(rows: EntryRow[]) {
   return {
     module: MODULE,

@@ -27,13 +27,13 @@ function readStorage(): Record<string, EntryRow[]> {
   }
 }
 
-let cache: Record<string, EntryRow[]> | null = null
+let cache: Record<string, unknown[]> | null = null
 
 export function allRows(): Record<string, EntryRow[]> {
   if (cache === null) {
     cache = readStorage()
   }
-  return cache
+  return cache as Record<string, EntryRow[]>
 }
 
 export function listRows(key: string): EntryRow[] {
@@ -42,7 +42,7 @@ export function listRows(key: string): EntryRow[] {
 
 export function saveRows(key: string, rows: EntryRow[]): void {
   const next = { ...allRows(), [key]: rows }
-  cache = next
+  cache = next as unknown as Record<string, unknown[]>
   if (typeof window !== 'undefined' && window.localStorage) {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
   }
@@ -52,6 +52,19 @@ export function resetRows(key: string): EntryRow[] {
   const rows = clone(SEED_ROWS[key] ?? [])
   saveRows(key, rows)
   return rows
+}
+
+// 交接业务的复合对象（交付包、回签、器材凭据）也存在同一份 localStorage 里。
+export function readCollection<T>(key: string): T[] {
+  const value = (cache ?? readStorage())[key]
+  return Array.isArray(value) ? (value as T[]) : []
+}
+
+export function writeCollection<T>(key: string, rows: T[]): void {
+  cache = { ...(cache ?? readStorage()), [key]: rows }
+  if (typeof window !== 'undefined' && window.localStorage) {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(cache))
+  }
 }
 
 export function storageKey(): string {

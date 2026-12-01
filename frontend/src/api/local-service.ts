@@ -48,7 +48,7 @@ export function createEntry(key: string, values: Record<string, string>): Action
   return { ok: true, message: `${meta.entity}已登记` }
 }
 
-export function runAction(key: string, id: number, action: string): ActionResult {
+export async function runAction(key: string, id: number, action: string): Promise<ActionResult> {
   const meta = moduleMeta(key)
   const target = domainFor(key).actionTarget(action)
   if (!target) {
@@ -58,6 +58,13 @@ export function runAction(key: string, id: number, action: string): ActionResult
   const index = rows.findIndex((row) => Number(row.id) === id)
   if (index < 0) {
     return { ok: false, message: `没有找到编号为 ${id} 的${meta.entity}` }
+  }
+  const domain = domainFor(key) as { guardAction?: (action: string, row: EntryRow) => string | null | Promise<string | null> }
+  if (typeof domain.guardAction === 'function') {
+    const blocked = await domain.guardAction(action, rows[index])
+    if (blocked) {
+      return { ok: false, message: blocked }
+    }
   }
   const hold = meta.hold
   if (hold && action === hold.action) {

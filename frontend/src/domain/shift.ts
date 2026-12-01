@@ -1,3 +1,4 @@
+import { completeShift } from '@/api/handover-service'
 import type { EntryRow } from '@/data/types'
 
 export const MODULE = 'shift'
@@ -15,6 +16,14 @@ export function validate(values: Record<string, string>): string[] {
 
 export function actionTarget(action: string): string | undefined {
   return ACTION_RULES[action]
+}
+
+// 「确认交接」统一由交接服务把关：新路线与每件器材都有接收依据后才能办完。
+export function guardAction(action: string, row: EntryRow): string | null {
+  if (action !== OPERATION_TERM) return null
+  if (row.status === '已确认') return null
+  const result = completeShift(Number(row.id))
+  return result.ok ? null : result.message
 }
 
 export function domainSnapshot(rows: EntryRow[]) {
